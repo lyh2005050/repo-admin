@@ -1,0 +1,68 @@
+name: 自动发布议题
+
+on:
+  schedule:
+    - cron: '0 1 * * 1'   # 每周一 09:00（北京时间）跑一次
+  workflow_dispatch:       # 允许手动触发
+
+permissions:
+  issues: write
+
+jobs:
+  auto-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 机器人自动创建示例议题（按标题查重）
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = '示例议题：由机器人自动创建';
+            const now = new Date().toISOString();
+
+            const { owner, repo } = context.repo;
+
+            // 列出当前开放议题，按标题查重，避免重复创建
+            const issues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+            });
+            const exists = issues.data.find((i) => i.title === title);
+
+            if (exists) {
+              core.info(`议题已存在（#${exists.number}），跳过本次发布。`);
+              return;
+            }
+
+            const body = [
+              '## 说明',
+              '',
+              '本条议题由 **GitHub Actions 机器人** 自动创建，用于验证自动发议题流水线，可随时关闭或删除。',
+              '',
+              `- 生成时间：${now}`,
+              `- 触发方式：定时调度 / 手动触发（workflow_dispatch）`,
+              `- 作者身份：github-actions[bot]`,
+              '',
+              '## 验证目标',
+              '',
+              '- 机器人可在无人工介入的情况下自动创建议题；',
+              '- 同一标题的开放议题已存在时不会重复建；',
+              '- 议题可被 Stale 机器人纳入陈旧清理扫描。',
+              '',
+              '## 备注',
+              '',
+              '这是测试条目，不代表真实需求。',
+            ].join('\n');
+
+            const created = await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body,
+              labels: ['documentation'],
+            });
+
+            core.info(`已创建议题 #${created.data.number}`);
