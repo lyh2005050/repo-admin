@@ -6,6 +6,9 @@
 
 - 分支：`admin`
 - 可见性：公开
-- 自动化：`.github/workflows/ci.yml`，推送或提交 PR 到 `admin` 时自动运行
+- 自动化：
+  - `.github/workflows/ci.yml`：推送或提交 PR 到 `admin` 时自动构建检查
+  - `.github/workflows/stale.yml`：长期无活动的 Issue / PR 自动标记 `stale`，再无人响应则关闭
+  - `.github/workflows/labeler.yml`：按改动路径自动给 PR 打标签（规则见 `.github/labeler.yml`）
 
 后续把正式代码放进本目录后，按需替换 CI 里的构建步骤即可。
