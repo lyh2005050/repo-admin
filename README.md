@@ -8,6 +8,7 @@
 - 可见性：公开
 - 自动化：
   - `.github/workflows/ci.yml`：推送或提交 PR 到 `admin` 时自动构建检查
+  - `.github/dependabot.yml`：依赖包（npm / pip / Actions）每周检查新版本，自动开升级 PR
   - `.github/workflows/stale.yml`：长期无活动的 Issue / PR 自动标记 `stale`，再无人响应则关闭
   - `.github/workflows/labeler.yml`：按改动路径自动给 PR 打标签（规则见 `.github/labeler.yml`）
 
