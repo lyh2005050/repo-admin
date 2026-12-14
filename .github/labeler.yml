@@ -1,16 +1,19 @@
-# 按改动路径自动给 PR 打标签（actions/labeler）
-# 标签需在仓库 Settings → Labels 中存在；路径可按实际目录调整。
+# 按改动路径自动给 PR 打标签（actions/labeler v5+）
+# v5 起每条路径需放在 any / all 下；标签需在仓库 Settings → Labels 中存在。
 
 frontend:
-  - 'web/**'
-  - 'src/**'
-  - '*.{html,css,js,ts,jsx,tsx,vue,scss}'
+  - any:
+      - 'web/**'
+      - 'src/**'
+      - '*.{html,css,js,ts,jsx,tsx,vue,scss}'
 
 backend:
-  - '*.py'
-  - 'server/**'
-  - 'api/**'
+  - any:
+      - '*.py'
+      - 'server/**'
+      - 'api/**'
 
 docs:
-  - '*.md'
-  - 'docs/**'
+  - any:
+      - '*.md'
+      - 'docs/**'
