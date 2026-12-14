@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [admin]
+  pull_request:
+    branches: [admin]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 打印运行环境
+        run: |
+          echo "仓库: ${{ github.repository }}"
+          echo "分支: ${{ github.ref_name }}"
+          echo "触发: ${{ github.event_name }}"
+          echo "Runner: ${{ runner.os }}"
+          node --version || true
+          python3 --version || true
+
+      # TODO: 在此替换为真实构建命令，例如：
+      # - name: 安装依赖
+      #   run: npm ci
+      # - name: 构建
+      #   run: npm run build
