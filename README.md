@@ -11,5 +11,6 @@
   - `.github/dependabot.yml`：依赖包（npm / pip / Actions）每周检查新版本，自动开升级 PR
   - `.github/workflows/stale.yml`：长期无活动的 Issue / PR 自动标记 `stale`，再无人响应则关闭
   - `.github/workflows/labeler.yml`：按改动路径自动给 PR 打标签（规则见 `.github/labeler.yml`）
+  - `.github/workflows/auto-issue.yml`：机器人定时/手动自动创建示例议题，按标题查重不重复建
 
 后续把正式代码放进本目录后，按需替换 CI 里的构建步骤即可。
