@@ -1,0 +1,193 @@
+name: Release 自动公告
+
+# 有 Release 发布时，机器人自动：
+#   1. 开一条议题（标题 [Release] <tag>），带附件下载表
+#   2. 归档一份 releases/<tag>.md 发布记录，并开一条 PR 到 admin
+# 同一 tag 重复触发时会自动跳过已存在的议题与 PR。
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已存在的 Release 标签（例如 ntfy-pink-v1.25.2）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release-announce-${{ github.event.release.tag_name || github.event.inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          ref: admin
+
+      - name: 读取 Release 并写发布记录
+        id: record
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const tag = process.env.TAG;
+            if (!tag) core.setFailed('缺少 tag');
+            const { owner, repo } = context.repo;
+
+            const { data: release } = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
+
+            const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+            const assets = (release.assets || []).map(a => ({
+              name: a.name,
+              size: mb(a.size),
+              url: a.browser_download_url,
+              downloads: a.download_count,
+            }));
+
+            // 归档文件
+            const lines = [];
+            lines.push(`# ${release.name || tag}`, '');
+            lines.push(`- 标签：\`${tag}\``);
+            lines.push(`- 发布人：${release.author ? release.author.login : 'unknown'}`);
+            lines.push(`- 发布状态：${release.prerelease ? '预发布' : '正式发布'}`);
+            lines.push(`- 发布时间（UTC）：${release.published_at || release.created_at}`);
+            lines.push(`- Release 页面：${release.html_url}`, '');
+            lines.push('## 附件', '');
+            if (assets.length) {
+              lines.push('| 文件 | 大小 | 已下载 | 链接 |');
+              lines.push('| --- | --- | --- | --- |');
+              for (const a of assets) lines.push(`| \`${a.name}\` | ${a.size} | ${a.downloads} | [下载](${a.url}) |`);
+            } else {
+              lines.push('本次发布没有附件。');
+            }
+            lines.push('', '## 发布说明', '', (release.body || '_未填写发布说明_').trim(), '');
+            lines.push('---', '', '> 本文件由 `.github/workflows/release-announce.yml` 自动生成，请勿手工编辑。', '');
+
+            const dir = 'releases';
+            fs.mkdirSync(dir, { recursive: true });
+            const file = `${dir}/${tag}.md`;
+            fs.writeFileSync(file, lines.join('\n'));
+            core.info(`已写入 ${file}`);
+
+            // 议题正文
+            const bodyLines = [];
+            bodyLines.push(`## ${release.name || tag}`, '');
+            if (release.body) bodyLines.push(release.body.trim(), '');
+            bodyLines.push('### 附件', '');
+            if (assets.length) {
+              for (const a of assets) bodyLines.push(`- [\`${a.name}\`](${a.url}) — ${a.size}`);
+            } else {
+              bodyLines.push('- 本次发布没有附件');
+            }
+            bodyLines.push('', '### 关联', '');
+            bodyLines.push(`- 归档 PR：由本工作流自动创建（分支 \`release/${tag}\`）`);
+            bodyLines.push(`- Release 页面：${release.html_url}`);
+            bodyLines.push('', '> 本议题由 GitHub Actions 机器人在 Release 发布后自动创建。');
+
+            core.exportVariable('ISSUE_BODY', bodyLines.join('\n'));
+            core.exportVariable('RELEASE_NAME', release.name || tag);
+            core.exportVariable('RELEASE_URL', release.html_url);
+
+      - name: 创建议题（同 tag 查重）
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = process.env.TAG;
+            const { owner, repo } = context.repo;
+            const title = `[Release] ${tag}`;
+
+            const existing = await github.rest.issues.listForRepo({
+              owner, repo, state: 'all', per_page: 100
+            });
+            const hit = existing.data.find(i => i.title === title);
+            if (hit) {
+              core.info(`议题已存在：#${hit.number}，跳过创建`);
+              return;
+            }
+
+            // 确保标签存在（pinned 用于豁免 Stale 自动清理）
+            const ensureLabel = async (name, color, description) => {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name });
+              } catch (e) {
+                await github.rest.issues.createLabel({ owner, repo, name, color, description });
+              }
+            };
+            await ensureLabel('release', 'E8547C', '版本发布记录');
+            await ensureLabel('pinned', 'FFB1C6', '长期保留，跳过 Stale 清理');
+
+            const created = await github.rest.issues.create({
+              owner, repo, title,
+              body: process.env.ISSUE_BODY,
+              labels: ['release', 'pinned'],
+            });
+            core.info(`已创建议题 #${created.data.number}`);
+
+      - name: 提交归档文件
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          FILE="releases/${TAG}.md"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          if [ ! -f "$FILE" ]; then
+            echo "归档文件不存在，跳过"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git add "$FILE"
+          if git diff --cached --quiet -- "$FILE"; then
+            echo "发布记录无变化，跳过提交"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+          else
+            git checkout -B "release/${TAG}"
+            git commit -m "docs(release): 归档 ${TAG} 发布记录"
+            git push --force origin "release/${TAG}"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 创建 Pull Request（同分支查重）
+        if: steps.commit.outputs.pushed == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = process.env.TAG;
+            const head = `release/${tag}`;
+            const { owner, repo } = context.repo;
+
+            const open = await github.rest.pulls.list({ owner, repo, state: 'open', head: `${owner}:${head}`, per_page: 10 });
+            if (open.data.length) {
+              core.info(`PR 已存在：#${open.data[0].number}，跳过创建`);
+              return;
+            }
+
+            const body = [
+              `自动归档 \`${tag}\` 的发布记录到 \`releases/${tag}.md\`。`,
+              '',
+              `- Release：${process.env.RELEASE_URL}`,
+              `- 发布名称：${process.env.RELEASE_NAME}`,
+              '',
+              '> 本 PR 由 GitHub Actions 机器人在 Release 发布后自动创建。',
+              '> 合并后，仓库内会保留该版本的归档记录与附件下载表。',
+            ].join('\n');
+
+            const pr = await github.rest.pulls.create({
+              owner, repo,
+              base: 'admin',
+              head,
+              title: `docs(release): 归档 ${tag} 发布记录`,
+              body,
+            });
+            await github.rest.issues.addLabels({ owner, repo, issue_number: pr.data.number, labels: ['pinned'] }).catch(() => {});
+            core.info(`已创建 PR #${pr.data.number}`);

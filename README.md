@@ -12,5 +12,6 @@
   - `.github/workflows/stale.yml`：长期无活动的 Issue / PR 自动标记 `stale`，再无人响应则关闭
   - `.github/workflows/labeler.yml`：按改动路径自动给 PR 打标签（规则见 `.github/labeler.yml`）
   - `.github/workflows/auto-issue.yml`：机器人每天定时/手动自动创建一条带日期的示例议题
+  - `.github/workflows/release-announce.yml`：有 Release 发布时，机器人自动开一条 `[Release] <tag>` 议题，并把发布记录归档到 `releases/<tag>.md` 后开 PR 到 `admin`（同 tag 自动查重，议题与 PR 打 `pinned` 标签豁免 Stale 清理）
 
 后续把正式代码放进本目录后，按需替换 CI 里的构建步骤即可。
