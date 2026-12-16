@@ -37,7 +37,7 @@ jobs:
 
       - name: 读取 Release 并写发布记录
         id: record
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
@@ -100,7 +100,7 @@ jobs:
             core.exportVariable('RELEASE_URL', release.html_url);
 
       - name: 创建议题（同 tag 查重）
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const tag = process.env.TAG;
@@ -159,7 +159,7 @@ jobs:
 
       - name: 创建 Pull Request（同分支查重）
         if: steps.commit.outputs.pushed == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const tag = process.env.TAG;
