@@ -1,5 +1,9 @@
 name: CI
 
+# 本仓库不放业务代码，CI 做的是发布仓库自检：
+#   1. 所有工作流文件存在且 YAML 可解析
+#   2. releases/*.md 归档结构完整（含「附件」「发布说明」小节）
+
 on:
   push:
     branches: [admin]
@@ -7,23 +11,65 @@ on:
     branches: [admin]
 
 jobs:
-  build:
+  selfcheck:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: 准备 PyYAML
+        run: pip install --quiet pyyaml
+
+      - name: 工作流文件自检
+        run: |
+          set -e
+          for f in ci.yml labeler.yml stale.yml auto-issue.yml release-announce.yml; do
+            if [ ! -f ".github/workflows/$f" ]; then
+              echo "缺少工作流文件: .github/workflows/$f"
+              exit 1
+            fi
+            echo "ok  .github/workflows/$f"
+          done
+
+      - name: YAML 语法检查
+        run: |
+          python3 - <<'PY'
+          import glob, sys, yaml
+          bad = 0
+          for p in sorted(glob.glob('.github/workflows/*.yml') + glob.glob('.github/*.yml')):
+              try:
+                  yaml.safe_load(open(p, encoding='utf-8'))
+                  print('ok  ', p)
+              except Exception as e:
+                  print('FAIL', p, e)
+                  bad = 1
+          sys.exit(bad)
+          PY
+
+      - name: 发布归档结构检查
+        run: |
+          python3 - <<'PY'
+          import glob, os, sys
+          files = sorted(glob.glob('releases/*.md'))
+          if not files:
+              print('暂无发布归档，跳过')
+              raise SystemExit(0)
+          bad = 0
+          for f in files:
+              text = open(f, encoding='utf-8').read()
+              miss = [n for n in ('## 附件', '## 发布说明') if n not in text]
+              if miss:
+                  print('FAIL', f, '缺少小节:', miss)
+                  bad = 1
+              else:
+                  print('ok  ', f, f'({os.path.getsize(f)} bytes)')
+          sys.exit(bad)
+          PY
 
       - name: 打印运行环境
         run: |
           echo "仓库: ${{ github.repository }}"
           echo "分支: ${{ github.ref_name }}"
           echo "触发: ${{ github.event_name }}"
-          echo "Runner: ${{ runner.os }}"
           node --version || true
-          python3 --version || true
-
-      # TODO: 在此替换为真实构建命令，例如：
-      # - name: 安装依赖
-      #   run: npm ci
-      # - name: 构建
-      #   run: npm run build
+          python3 --version

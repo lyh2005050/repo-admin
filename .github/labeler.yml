@@ -1,19 +1,14 @@
 # 按改动路径自动给 PR 打标签（actions/labeler v5+）
-# v5 起每条路径需放在 any / all 下；标签需在仓库 Settings → Labels 中存在。
+# 路径规则对应本仓库真实结构：发布归档 / 文档 / 工作流
 
-frontend:
+release:
   - any:
-      - 'web/**'
-      - 'src/**'
-      - '*.{html,css,js,ts,jsx,tsx,vue,scss}'
-
-backend:
-  - any:
-      - '*.py'
-      - 'server/**'
-      - 'api/**'
+      - 'releases/**'
 
 docs:
   - any:
       - '*.md'
-      - 'docs/**'
+
+ci:
+  - any:
+      - '.github/**'
