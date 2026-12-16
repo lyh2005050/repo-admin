@@ -189,5 +189,5 @@ jobs:
               title: `docs(release): 归档 ${tag} 发布记录`,
               body,
             });
-            await github.rest.issues.addLabels({ owner, repo, issue_number: pr.data.number, labels: ['pinned'] }).catch(() => {});
+            await github.rest.issues.addLabels({ owner, repo, issue_number: pr.data.number, labels: ['pinned', 'release'] }).catch(() => {});
             core.info(`已创建 PR #${pr.data.number}`);

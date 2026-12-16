@@ -22,8 +22,8 @@ jobs:
           stale-issue-label: stale
           stale-pr-label: stale
           # 豁免标签：这些议题/PR 不自动清理
-          exempt-issue-labels: 'pinned,security,needs-triage'
-          exempt-pr-labels: 'pinned,needs-review'
+          exempt-issue-labels: 'pinned,security,needs-triage,release'
+          exempt-pr-labels: 'pinned,needs-review,release'
           # 有新评论/提交时自动移除 stale 标签
           remove-stale-when-updated: true
           delete-branch: false
